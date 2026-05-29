@@ -1,0 +1,63 @@
+{
+  "entities": {
+    "task": {
+      "title": "Task",
+      "description": "A task created by a user",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "completed"] },
+        "categoryId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "dueDate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "category": {
+      "title": "Category",
+      "description": "A task category",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "color": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "color", "ownerId", "createdAt"]
+    },
+    "note": {
+      "title": "Note",
+      "description": "A rich note created by a user",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "ownerId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/tasks/{taskId}": {
+      "schema": "task",
+      "description": "User tasks collection"
+    },
+    "/categories/{categoryId}": {
+      "schema": "category",
+      "description": "Task categories collection"
+    },
+    "/notes/{noteId}": {
+      "schema": "note",
+      "description": "User notes collection"
+    }
+  }
+}

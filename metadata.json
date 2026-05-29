@@ -1,0 +1,6 @@
+{
+  "name": "Gerenciador de Tarefas",
+  "description": "Um aplicativo de gerenciamento de tarefas multiusuário com suporte a categorias e sincronização em tempo real.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

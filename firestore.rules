@@ -1,0 +1,135 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net - Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- REUSABLE SECURITY UTILITIES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    
+    // Checks the validity of a Task document structure
+    function isValidTask(data, isCreate) {
+      return data.id is string && isValidId(data.id) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.status is string && (data.status == 'pending' || data.status == 'completed') &&
+             data.ownerId is string && data.ownerId == request.auth.uid &&
+             (!data.keys().hasAny(['description']) || (data.description is string && data.description.size() <= 1000)) &&
+             (!data.keys().hasAny(['categoryId']) || (data.categoryId is string && isValidId(data.categoryId))) &&
+             (!data.keys().hasAny(['priority']) || (data.priority is string && (data.priority == 'low' || data.priority == 'medium' || data.priority == 'high'))) &&
+             (!data.keys().hasAny(['dueDate']) || (data.dueDate is string && data.dueDate.size() <= 50)) &&
+             (isCreate ? (
+               data.createdAt == request.time && 
+               data.updatedAt == request.time && 
+               data.keys().hasAll(['id', 'title', 'status', 'ownerId', 'createdAt', 'updatedAt'])
+             ) : true);
+    }
+
+    // Checks the validity of a Category document structure
+    function isValidCategory(data, isCreate) {
+      return data.id is string && isValidId(data.id) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 30 &&
+             data.color is string && data.color.size() >= 1 && data.color.size() <= 20 &&
+             data.ownerId is string && data.ownerId == request.auth.uid &&
+             (isCreate ? (
+               data.createdAt == request.time && 
+               data.keys().hasAll(['id', 'name', 'color', 'ownerId', 'createdAt']) && 
+               data.keys().size() == 5
+             ) : true);
+    }
+
+    // Checks the validity of a Note document structure
+    function isValidNote(data, isCreate) {
+      return data.id is string && isValidId(data.id) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             (!data.keys().hasAny(['content']) || (data.content is string && data.content.size() <= 5000)) &&
+             data.ownerId is string && data.ownerId == request.auth.uid &&
+             (isCreate ? (
+               data.createdAt == request.time && 
+               data.updatedAt == request.time && 
+               data.keys().hasAll(['id', 'title', 'ownerId', 'createdAt', 'updatedAt'])
+             ) : true);
+    }
+
+    // --- PATH PROTECTION ---
+
+    // Protected Tasks Path
+    match /tasks/{taskId} {
+      allow read: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      
+      allow create: if isSignedIn() && 
+                    isValidId(taskId) && 
+                    taskId == incoming().id && 
+                    isValidTask(incoming(), true);
+                    
+      allow update: if isSignedIn() && 
+                    isValidId(taskId) && 
+                    taskId == incoming().id &&
+                    incoming().ownerId == resource.data.ownerId &&
+                    incoming().createdAt == resource.data.createdAt &&
+                    incoming().id == resource.data.id &&
+                    incoming().updatedAt == request.time &&
+                    isValidTask(incoming(), false) &&
+                    incoming().diff(resource.data).affectedKeys().hasOnly(['title', 'description', 'status', 'categoryId', 'priority', 'dueDate', 'updatedAt']);
+                    
+      allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Protected Categories Path
+    match /categories/{categoryId} {
+      allow read: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      
+      allow create: if isSignedIn() && 
+                    isValidId(categoryId) && 
+                    categoryId == incoming().id && 
+                    isValidCategory(incoming(), true);
+                    
+      allow update: if isSignedIn() && 
+                    isValidId(categoryId) && 
+                    categoryId == incoming().id &&
+                    incoming().ownerId == resource.data.ownerId &&
+                    incoming().createdAt == resource.data.createdAt &&
+                    incoming().id == resource.data.id &&
+                    isValidCategory(incoming(), false) &&
+                    incoming().diff(resource.data).affectedKeys().hasOnly(['name', 'color']);
+                    
+      allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Protected Notes Path
+    match /notes/{noteId} {
+      allow read: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      
+      allow create: if isSignedIn() && 
+                    isValidId(noteId) && 
+                    noteId == incoming().id && 
+                    isValidNote(incoming(), true);
+                    
+      allow update: if isSignedIn() && 
+                    isValidId(noteId) && 
+                    noteId == incoming().id &&
+                    incoming().ownerId == resource.data.ownerId &&
+                    incoming().createdAt == resource.data.createdAt &&
+                    incoming().id == resource.data.id &&
+                    incoming().updatedAt == request.time &&
+                    isValidNote(incoming(), false) &&
+                    incoming().diff(resource.data).affectedKeys().hasOnly(['title', 'content', 'updatedAt']);
+                    
+      allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+    }
+  }
+}
